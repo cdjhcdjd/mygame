@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水果消消乐 - 羊了个羊同款（零剩余）</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .game-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            padding: 30px;
+            max-width: 900px;
+            width: 100%;
+        }
+        
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .level-info {
+            font-size: 24px;
+            font-weight: bold;
+            color: #e74c3c;
+        }
+        
+        .restart-btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        
+        .restart-btn:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+        
+        .game-area {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        
+        .card-slot-container {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .card-slot {
+            width: 60px;
+            height: 60px;
+            background: #ecf0f1;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        
+        .message {
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: #27ae60;
+            margin-bottom: 20px;
+            min-height: 30px;
+        }
+        
+        .next-level-btn {
+            background: #2ecc71;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 18px;
+            display: none;
+            margin: 0 auto;
+            transition: all 0.3s ease;
+        }
+        
+        .next-level-btn:hover {
+            background: #27ae60;
+            transform: translateY(-2px);
+        }
+        
+        .card {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 35px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            background: white;
+            pointer-events: auto;
+        }
+        
+        .card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+        }
+        
+        .card.back {
+            background: linear-gradient(135deg, #9b59b6 0%, #8e44ad 100%);
+            color: transparent;
+        }
+        
+        /* 水果样式 */
+        .card.durian { color: #f39c12; }
+        .card.apple { color: #e74c3c; }
+        .card.banana { color: #f1c40f; }
+        .card.grape { color: #8e44ad; }
+        .card.watermelon { color: #2ecc71; }
+        
+        /* 被遮挡的卡牌不可点击 */
+        .card.blocked {
+            pointer-events: none;
+            opacity: 0.8;
+        }
+        
+        @media (max-width: 768px) {
+            .game-area {
+                height: 450px;
+            }
+            .card-slot {
+                width: 50px;
+                height: 50px;
+                font-size: 25px;
+            }
+            
+            .card {
+                width: 60px;
+                height: 60px;
+                font-size: 30px;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .game-area {
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-header">
+            <div class="level-info">第1关</div>
+            <button class="restart-btn" onclick="restartGame()">重新开始</button>
+        </div>
+        
+        <div class="game-area" id="gameArea"></div>
+        
+        <div class="card-slot-container" id="cardSlots">
+            <div class="card-slot"></div>
+            <div class="card-slot"></div>
+            <div class="card-slot"></div>
+            <div class="card-slot"></div>
+            <div class="card-slot"></div>
+            <div class="card-slot"></div>
+        </div>
+        
+        <div class="message" id="message">点击卡牌放入消除格，集齐3个相同水果即可消除！</div>
+        
+        <button class="next-level-btn" id="nextLevelBtn" onclick="goToNextLevel()">下一关</button>
+    </div>
+
+    <script>
+        // 游戏配置 - 羊了个羊风格聚集排列，零剩余
+        const config = {
+            fruits: ['durian', 'apple', 'banana', 'grape', 'watermelon'],
+            fruitIcons: {
+                durian: '🥝',
+                apple: '🍎',
+                banana: '🍌',
+                grape: '🍇',
+                watermelon: '🍉'
+            },
+            slotCount: 6,
+            // 第一关：15张卡牌（5种×3），简单排列
+            level1Cards: [
+                // 苹果×3
+                {type: 'apple', x: 100, y: 100, zIndex: 1},
+                {type: 'apple', x: 180, y: 100, zIndex: 1},
+                {type: 'apple', x: 260, y: 100, zIndex: 1},
+                // 香蕉×3
+                {type: 'banana', x: 100, y: 180, zIndex: 1},
+                {type: 'banana', x: 180, y: 180, zIndex: 1},
+                {type: 'banana', x: 260, y: 180, zIndex: 1},
+                // 葡萄×3
+                {type: 'grape', x: 100, y: 260, zIndex: 1},
+                {type: 'grape', x: 180, y: 260, zIndex: 1},
+                {type: 'grape', x: 260, y: 260, zIndex: 1},
+                // 榴莲×3
+                {type: 'durian', x: 340, y: 100, zIndex: 1},
+                {type: 'durian', x: 420, y: 100, zIndex: 1},
+                {type: 'durian', x: 500, y: 100, zIndex: 1},
+                // 西瓜×3
+                {type: 'watermelon', x: 340, y: 180, zIndex: 1},
+                {type: 'watermelon', x: 420, y: 180, zIndex: 1},
+                {type: 'watermelon', x: 500, y: 180, zIndex: 1}
+            ],
+            // 第二关：54张卡牌（3的倍数），羊了个羊风格聚集堆叠
+            level2Cards: (() => {
+                const cards = [];
+                // 核心聚集区域：200-450px x 100-350px
+                const centerX = 320; // 中心X坐标
+                const centerY = 220; // 中心Y坐标
+                const fruitTypes = ['apple', 'banana', 'grape', 'durian', 'watermelon'];
+                
+                // 分配数量：苹果×12, 香蕉×12, 葡萄×12, 榴莲×9, 西瓜×9 (总计54)
+                const fruitCounts = {
+                    apple: 12,
+                    banana: 12,
+                    grape: 12,
+                    durian: 9,
+                    watermelon: 9
+                };
+                
+                let cardIndex = 0;
+                // 生成3层堆叠（每层18张）
+                for (let layer = 1; layer <= 3; layer++) {
+                    for (const [fruit, count] of Object.entries(fruitCounts)) {
+                        // 每层分配对应数量
+                        const layerCount = Math.floor(count / 3);
+                        if (layer === 3 && count % 3 > 0) layerCount += count % 3;
+                        
+                        for (let i = 0; i < layerCount && cardIndex < 54; i++) {
+                            // 聚集排列：围绕中心随机偏移（范围缩小，更聚集）
+                            const offsetX = (Math.random() - 0.5) * 180; // ±90px
+                            const offsetY = (Math.random() - 0.5) * 180; // ±90px
+                            // 每层增加偏移，制造堆叠感
+                            const layerOffset = (layer - 1) * 15;
+                            
+                            cards.push({
+                                type: fruit,
+                                x: centerX + offsetX + layerOffset,
+                                y: centerY + offsetY + layerOffset,
+                                zIndex: layer,
+                                blocked: layer < 3 // 只有顶层可点击
+                            });
+                            cardIndex++;
+                        }
+                    }
+                }
+                
+                // 补充剩余卡牌（确保总数54）
+                while (cards.length < 54) {
+                    const randomFruit = fruitTypes[Math.floor(Math.random() * fruitTypes.length)];
+                    const offsetX = (Math.random() - 0.5) * 150;
+                    const offsetY = (Math.random() - 0.5) * 150;
+                    cards.push({
+                        type: randomFruit,
+                        x: centerX + offsetX,
+                        y: centerY + offsetY,
+                        zIndex: 3,
+                        blocked: false
+                    });
+                }
+                
+                return cards;
+            })()
+        };
+
+        // 游戏状态
+        let gameState = {
+            currentLevel: 1,
+            slots: [],
+            cards: [],
+            remainingCards: 0,
+            gameArea: null,
+            cardSlots: null,
+            message: null,
+            nextLevelBtn: null
+        };
+
+        // 初始化游戏
+        function initGame() {
+            gameState.gameArea = document.getElementById('gameArea');
+            gameState.cardSlots = document.querySelectorAll('.card-slot');
+            gameState.message = document.getElementById('message');
+            gameState.nextLevelBtn = document.getElementById('nextLevelBtn');
+            
+            // 清空游戏区域
+            gameState.gameArea.innerHTML = '';
+            gameState.slots = [];
+            gameState.cards = [];
+            
+            // 更新关卡信息
+            document.querySelector('.level-info').textContent = `第${gameState.currentLevel}关`;
+            
+            // 生成对应关卡的卡牌
+            generateCards();
+            
+            // 重置UI
+            updateSlotsUI();
+            gameState.nextLevelBtn.style.display = 'none';
+            const totalCards = gameState.currentLevel === 1 ? 15 : 54;
+            gameState.message.textContent = gameState.currentLevel === 1 
+                ? `第一关（共15张）：点击放入消除格，集齐3个相同水果消除！` 
+                : `第二关（共54张）：羊了个羊风格堆叠，仅顶层可点击，集齐3个相同水果消除！`;
+            gameState.message.style.color = '#27ae60';
+        }
+
+        // 生成卡牌
+        function generateCards() {
+            const cardsConfig = gameState.currentLevel === 1 ? config.level1Cards : config.level2Cards;
+            gameState.remainingCards = cardsConfig.length;
+            
+            cardsConfig.forEach((cardConfig, index) => {
+                const card = document.createElement('div');
+                card.className = `card ${cardConfig.type}`;
+                if (cardConfig.blocked) card.classList.add('blocked');
+                card.style.left = `${cardConfig.x}px`;
+                card.style.top = `${cardConfig.y}px`;
+                card.style.zIndex = cardConfig.zIndex;
+                card.innerHTML = config.fruitIcons[cardConfig.type];
+                
+                // 第二关初始显示背面
+                if (gameState.currentLevel === 2) {
+                    card.classList.add('back');
+                }
+                
+                card.addEventListener('click', () => handleCardClick(card, cardConfig.type, cardConfig));
+                gameState.gameArea.appendChild(card);
+                gameState.cards.push({
+                    element: card,
+                    type: cardConfig.type,
+                    blocked: cardConfig.blocked || false,
+                    zIndex: cardConfig.zIndex,
+                    x: cardConfig.x,
+                    y: cardConfig.y
+                });
+            });
+        }
+
+        // 处理卡牌点击
+        function handleCardClick(card, fruitType, cardConfig) {
+            // 被遮挡的卡牌不能点击
+            if (card.classList.contains('blocked')) {
+                gameState.message.textContent = '该卡牌被遮挡，先消除上层卡牌！';
+                gameState.message.style.color = '#e74c3c';
+                setTimeout(() => {
+                    const totalCards = gameState.currentLevel === 1 ? 15 : 54;
+                    gameState.message.textContent = `剩余卡牌：${gameState.remainingCards}/${totalCards}`;
+                    gameState.message.style.color = '#27ae60';
+                }, 2000);
+                return;
+            }
+            
+            // 第二关先翻牌
+            if (gameState.currentLevel === 2 && card.classList.contains('back')) {
+                card.classList.remove('back');
+                // 翻牌后解锁下层卡牌
+                unlockUnderlyingCards(cardConfig.x, cardConfig.y, cardConfig.zIndex);
+                return;
+            }
+            
+            // 已翻开的卡牌放入消除格
+            addToSlot(fruitType, card);
+        }
+
+        // 解锁下层卡牌（羊了个羊风格：仅解锁正下方重叠的卡牌）
+        function unlockUnderlyingCards(x, y, zIndex) {
+            gameState.cards.forEach(cardObj => {
+                // 更严格的重叠判定（±25px），模仿羊了个羊的堆叠解锁
+                if (Math.abs(cardObj.x - x) < 25 && Math.abs(cardObj.y - y) < 25 && 
+                    cardObj.zIndex === zIndex - 1 && cardObj.blocked) {
+                    cardObj.element.classList.remove('blocked');
+                    cardObj.blocked = false;
+                }
+            });
+        }
+
+        // 添加到消除格（强制消除，零剩余）
+        function addToSlot(fruitType, card) {
+            // 检查消除格是否已满
+            if (gameState.slots.length >= config.slotCount) {
+                // 强制检查消除，腾出空间
+                checkElimination(true);
+                if (gameState.slots.length >= config.slotCount) {
+                    gameState.message.textContent = '消除格已满！请先消除相同水果';
+                    gameState.message.style.color = '#e74c3c';
+                    setTimeout(() => {
+                        const totalCards = gameState.currentLevel === 1 ? 15 : 54;
+                        gameState.message.textContent = `剩余卡牌：${gameState.remainingCards}/${totalCards}`;
+                    }, 2000);
+                    return;
+                }
+            }
+            
+            // 添加到消除格
+            gameState.slots.push(fruitType);
+            updateSlotsUI();
+            
+            // 隐藏卡牌
+            card.style.display = 'none';
+            gameState.remainingCards--;
+            
+            // 显示剩余数量
+            const totalCards = gameState.currentLevel === 1 ? 15 : 54;
+            gameState.message.textContent = `剩余卡牌：${gameState.remainingCards}/${totalCards}`;
+            
+            // 立即检查消除
+            checkElimination();
+            
+            // 检查通关（零剩余判定）
+            checkGameComplete();
+        }
+
+        // 更新消除格UI
+        function updateSlotsUI() {
+            gameState.cardSlots.forEach((slot, index) => {
+                slot.innerHTML = gameState.slots[index] 
+                    ? config.fruitIcons[gameState.slots[index]] 
+                    : '';
+            });
+        }
+
+        // 检查消除（强制消除所有3的倍数，零剩余）
+        function checkElimination(force = false) {
+            // 统计每种水果数量
+            const fruitCount = {};
+            gameState.slots.forEach(fruit => {
+                fruitCount[fruit] = (fruitCount[fruit] || 0) + 1;
+            });
+            
+            let hasElimination = false;
+            let newSlots = [...gameState.slots];
+            
+            // 遍历所有水果，强制消除3的倍数
+            Object.keys(fruitCount).forEach(fruit => {
+                const count = fruitCount[fruit];
+                if (count >= 3 || (force && count > 0)) {
+                    const eliminateNum = Math.floor(count / 3) * 3;
+                    if (eliminateNum > 0) {
+                        // 移除对应数量的水果
+                        let removed = 0;
+                        newSlots = newSlots.filter(f => {
+                            if (f === fruit && removed < eliminateNum) {
+                                removed++;
+                                return false;
+                            }
+                            return true;
+                        });
+                        hasElimination = true;
+                        
+                        // 提示消除信息
+                        const totalCards = gameState.currentLevel === 1 ? 15 : 54;
+                        gameState.message.textContent = `消除${config.fruitIcons[fruit]}×${eliminateNum}！剩余卡牌：${gameState.remainingCards}/${totalCards}`;
+                    }
+                }
+            });
+            
+            // 更新消除格
+            if (hasElimination) {
+                gameState.slots = newSlots;
+                updateSlotsUI();
+            }
+            
+            return hasElimination;
+        }
+
+        // 检查游戏完成（严格零剩余）
+        function checkGameComplete() {
+            const totalCards = gameState.currentLevel === 1 ? 15 : 54;
+            
+            // 当卡牌全部用完时，强制清空消除格
+            if (gameState.remainingCards === 0 && gameState.slots.length > 0) {
+                // 循环消除直到消除格为空
+                let cleared = false;
+                while (gameState.slots.length > 0) {
+                    if (!checkElimination(true)) {
+                        break;
+                    }
+                    cleared = true;
+                }
+                
+                if (cleared) {
+                    gameState.message.textContent = gameState.currentLevel === 1 
+                        ? '🎉 第一关通关！15张卡牌全部消除，零剩余！' 
+                        : '🎉 第二关通关！54张卡牌全部消除，零剩余！';
+                    gameState.message.style.color = '#27ae60';
+                    
+                    if (gameState.currentLevel === 1) {
+                        gameState.nextLevelBtn.style.display = 'block';
+                    }
+                    return;
+                }
+            }
+            
+            // 正常通关判定
+            if (gameState.remainingCards === 0 && gameState.slots.length === 0) {
+                gameState.message.textContent = gameState.currentLevel === 1 
+                    ? '🎉 第一关通关！15张卡牌全部消除，零剩余！' 
+                    : '🎉 第二关通关！54张卡牌全部消除，零剩余！';
+                gameState.message.style.color = '#27ae60';
+                
+                if (gameState.currentLevel === 1) {
+                    gameState.nextLevelBtn.style.display = 'block';
+                }
+            }
+        }
+
+        // 进入下一关
+        function goToNextLevel() {
+            gameState.currentLevel = 2;
+            initGame();
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            gameState.currentLevel = 1;
+            initGame();
+        }
+
+        // 页面加载初始化
+        window.addEventListener('load', initGame);
+    </script>
+</body>
+</html>
